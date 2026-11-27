@@ -13,7 +13,7 @@ def get_json(url):
 def normalize(value):
     value = unicodedata.normalize("NFKD", str(value or ""))
     value = "".join(c for c in value if not unicodedata.combining(c))
-    return re.sub(r"\\s+", " ", value.lower()).strip()
+    return re.sub(r"\s+", " ", value.lower()).strip()
 
 # WTI daily observations from the U.S. Energy Information Administration series
 # distributed by FRED. FRED marks non-trading days with a dot; those are skipped.
@@ -36,7 +36,7 @@ now = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     "source": "FRED DCOILWTICO",
     "updated_at": now,
     "observations": oil_rows
-}, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+}, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 # Official government API: wrapper around the MICM public fuel-price RSS feed.
 # The API supports date/since/until/code filters and returns data[] with
