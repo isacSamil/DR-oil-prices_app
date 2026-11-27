@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 START_DATE = "2026-01-01"
 OIL_FILE = ROOT / "data" / "oil.json"
 FUEL_FILE = ROOT / "data" / "fuel.json"
+LOCAL_FUEL_CSV = ROOT / "data" / "micm_fuel_prices_2026.csv"
 MICM_DATASET_API = (
     "https://datos.gov.do/api/3/action/package_show"
     "?id=precios-de-los-combustibles"
@@ -191,109 +192,62 @@ def get_micm_api_fuels():
     return result, count
 
 def get_micm_spreadsheet_fuels():
-    # Discover the official CSV resource from the MICM dataset metadata rather
-    # than hard-coding a temporary file-download URL.
-    metadata = json.loads(fetch_url(
-        MICM_DATASET_API,
-        headers={"Accept": "application/json", "User-Agent": "DR-Oil-Prices-App/1.0"},
-        timeout=45,
-        attempts=2
-    ).decode("utf-8"))
-    if not metadata.get("success"):
-        raise RuntimeError("Open Data portal did not return dataset metadata.")
+    # Use the normalized snapshot imported from MICM's official ODS workbook.
+    # Refresh this CSV manually when a newer official spreadsheet is published.
+    if not LOCAL_FUEL_CSV.exists():
+        raise RuntimeError(f"Local MICM spreadsheet snapshot not found: {LOCAL_FUEL_CSV}")
 
-    resources = metadata.get("result", {}).get("resources", [])
-    csv_resources = [
-        item for item in resources
-        if str(item.get("format", "")).strip().lower() == "csv"
-        and item.get("url")
-    ]
-    if not csv_resources:
-        raise RuntimeError("No CSV resource was listed for the MICM fuel dataset.")
-
-    errors = []
-    for resource in csv_resources:
-        url = resource["url"]
-        try:
-            raw = fetch_url(url, timeout=60, attempts=2)
-            text = raw.decode("utf-8-sig")
-            sample = text[:4096]
-            try:
-                dialect = csv.Sniffer().sniff(sample, delimiters=",;\t")
-            except csv.Error:
-                dialect = csv.excel
-            reader = csv.DictReader(io.StringIO(text), dialect=dialect)
-            if not reader.fieldnames:
-                raise RuntimeError("CSV file has no header row.")
-
-            headers = {normalize(header): header for header in reader.fieldnames}
-            date_header = next(
-                (headers[key] for key in (
-                    "periodo semanal", "periodo", "fecha", "date"
-                ) if key in headers),
-                None
+    rows = []
+    with LOCAL_FUEL_CSV.open("r", encoding="utf-8-sig", newline="") as file:
+        reader = csv.DictReader(file)
+        required = {"date", "premium", "regular", "diesel", "diesel_regular"}
+        if not reader.fieldnames or not required.issubset(set(reader.fieldnames)):
+            raise RuntimeError(
+                "Local MICM CSV is missing required columns: "
+                + ", ".join(sorted(required))
             )
-            if not date_header:
-                raise RuntimeError(
-                    "Could not identify the weekly period/date column in MICM CSV. "
-                    f"Headers: {reader.fieldnames}"
-                )
 
-            rows = []
-            for record in reader:
-                day = parse_date(record.get(date_header))
-                if not day or day < START_DATE:
-                    continue
-                for fuel_key, aliases in FUEL_COLUMNS.items():
-                    price_header = next(
-                        (headers[alias] for alias in aliases if alias in headers),
-                        None
-                    )
-                    if not price_header:
-                        continue
-                    price = parse_price(record.get(price_header))
-                    if price is None:
-                        continue
-                    display_names = {
-                        "premium": "Gasolina Premium",
-                        "regular": "Gasolina Regular",
-                        "diesel": "Gasoil Óptimo",
-                        "diesel_regular": "Gasoil Regular",
-                    }
+        display_names = {
+            "premium": "Gasolina Premium",
+            "regular": "Gasolina Regular",
+            "diesel": "Gasoil Óptimo",
+            "diesel_regular": "Gasoil Regular",
+        }
+        for record in reader:
+            day = parse_date(record.get("date"))
+            if not day or day < START_DATE:
+                continue
+            for key, name in display_names.items():
+                price = parse_price(record.get(key))
+                if price is not None:
                     rows.append({
                         "date": day,
-                        "name": display_names[fuel_key],
+                        "name": name,
                         "price": price,
-                        "code": fuel_key
+                        "code": key
                     })
 
-            result, count = normalize_fuel_rows(
-                rows,
-                "MICM official open-data CSV (2010–2026)",
-                url
-            )
-            print(f"Loaded MICM spreadsheet fallback: {count} observations from {url}")
-            return result, count
-        except Exception as error:
-            errors.append(f"{url}: {error}")
-            print(f"WARNING: MICM CSV resource failed: {error}")
-
-    raise RuntimeError("Could not read MICM spreadsheet CSV. " + " | ".join(errors))
+    result, count = normalize_fuel_rows(
+        rows,
+        "MICM official spreadsheet snapshot (Precios de combustibles 2010–2026)",
+        "https://www.datos.gov.do/dataset/precios-de-los-combustibles"
+    )
+    latest_date = max(
+        item["date"]
+        for values in result["fuels"].values()
+        for item in values
+    )
+    result["updated_at"] = f"{latest_date} (latest period in MICM spreadsheet)"
+    print(
+        f"Loaded local MICM spreadsheet snapshot: {count} observations "
+        f"through {latest_date}."
+    )
+    return result, count
 
 
 def get_micm_fuels():
-    # Prefer the official downloadable dataset: one request returns the full
-    # historical series, unlike the API's single-week default response.
-    try:
-        return get_micm_spreadsheet_fuels()
-    except Exception as csv_error:
-        print(f"WARNING: Official MICM CSV failed; trying government API: {csv_error}")
-        try:
-            return get_micm_api_fuels()
-        except Exception as api_error:
-            raise RuntimeError(
-                f"Official CSV failed: {csv_error}. MICM API fallback failed: {api_error}"
-            ) from api_error
+    return get_micm_spreadsheet_fuels()
+
 
 def get_wti_observations():
     urls = [
