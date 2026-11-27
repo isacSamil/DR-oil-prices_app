@@ -54,7 +54,7 @@ def save_json(path, payload):
 def normalize(value):
     value = unicodedata.normalize("NFKD", str(value or ""))
     value = "".join(c for c in value if not unicodedata.combining(c))
-    return re.sub(r"\\s+", " ", value.lower()).strip()
+    return re.sub(r"\s+", " ", value.lower()).strip()
 
 
 def get_wti_observations():
