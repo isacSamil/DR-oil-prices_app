@@ -39,12 +39,12 @@ def normalize(value):
 oil_url = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILWTICO&cosd=" + START_DATE
 oil_csv = fetch_url(oil_url).decode("utf-8")
 reader = csv.DictReader(io.StringIO(oil_csv))
-    oil_rows = []
-    for row in reader:
-        day = row.get("observation_date") or row.get("DATE")
-        value = row.get("DCOILWTICO")
-        if day and day >= START_DATE and value not in ("", ".", None):
-            oil_rows.append({"date": day, "price": float(value)})
+oil_rows = []
+for row in reader:
+    day = row.get("observation_date") or row.get("DATE")
+    value = row.get("DCOILWTICO")
+    if day and day >= START_DATE and value not in ("", ".", None):
+        oil_rows.append({"date": day, "price": float(value)})
 
 if not oil_rows:
     raise RuntimeError("WTI source returned no observations; keeping existing data.")
