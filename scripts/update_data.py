@@ -32,7 +32,7 @@ def get_json(url):
 def normalize(value):
     value = unicodedata.normalize("NFKD", str(value or ""))
     value = "".join(c for c in value if not unicodedata.combining(c))
-    return re.sub(r"\\s+", " ", value.lower()).strip()
+    return re.sub(r"\s+", " ", value.lower()).strip()
 
 def get_wti_observations():
     # Try FRED's direct CSV download first, then its graph CSV endpoint.
@@ -117,7 +117,7 @@ fuel_output = {
 }
 
 (ROOT / "data" / "oil.json").write_text(
-    json.dumps(oil_output, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8"
+    json.dumps(oil_output, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
 )
 (ROOT / "data" / "fuel.json").write_text(
     json.dumps(fuel_output, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8"
