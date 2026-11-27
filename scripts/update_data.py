@@ -1,14 +1,33 @@
-import csv, io, json, re, unicodedata, urllib.parse, urllib.request
+import csv, io, json, re, time, unicodedata, urllib.parse, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 START_DATE = "2026-01-01"
 
+def fetch_url(url, headers=None, timeout=120, attempts=3):
+    request = urllib.request.Request(
+        url,
+        headers=headers or {"User-Agent": "DR-Oil-Prices-App/1.0"}
+    )
+    last_error = None
+    for attempt in range(1, attempts + 1):
+        try:
+            with urllib.request.urlopen(request, timeout=timeout) as response:
+                return response.read()
+        except Exception as error:
+            last_error = error
+            print(f"Request attempt {attempt}/{attempts} failed for {url}: {error}")
+            if attempt < attempts:
+                time.sleep(2 ** attempt)
+    raise RuntimeError(f"Could not fetch {url} after {attempts} attempts: {last_error}")
+
 def get_json(url):
-    request = urllib.request.Request(url, headers={"Accept": "application/json", "User-Agent": "DR-Oil-Prices-App/1.0"})
-    with urllib.request.urlopen(request, timeout=45) as response:
-        return json.loads(response.read().decode("utf-8"))
+    body = fetch_url(url, headers={
+        "Accept": "application/json",
+        "User-Agent": "DR-Oil-Prices-App/1.0"
+    })
+    return json.loads(body.decode("utf-8"))
 
 def normalize(value):
     value = unicodedata.normalize("NFKD", str(value or ""))
@@ -18,9 +37,8 @@ def normalize(value):
 # WTI daily observations from the U.S. Energy Information Administration series
 # distributed by FRED. FRED marks non-trading days with a dot; those are skipped.
 oil_url = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILWTICO&cosd=" + START_DATE
-request = urllib.request.Request(oil_url, headers={"User-Agent": "DR-Oil-Prices-App/1.0"})
-with urllib.request.urlopen(request, timeout=45) as response:
-    reader = csv.DictReader(io.StringIO(response.read().decode("utf-8")))
+oil_csv = fetch_url(oil_url).decode("utf-8")
+reader = csv.DictReader(io.StringIO(oil_csv))
     oil_rows = []
     for row in reader:
         day = row.get("observation_date") or row.get("DATE")
