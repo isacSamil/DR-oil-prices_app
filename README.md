@@ -4,10 +4,11 @@ Browser dashboard comparing official Dominican retail fuel prices (RD$/US gallon
 
 ## Data sources
 
-- **Dominican fuel prices:** Dominican Government DO Fuel Prices API, an open API maintained by Fábrica Digital/OGTIC that exposes MICM fuel-price publications. Endpoint: https://api.digital.gob.do/v1/fuels
+- **Dominican fuel prices (primary):** Dominican Government DO Fuel Prices API, maintained by Fábrica Digital/OGTIC: https://api.digital.gob.do/v1/fuels
+- **Dominican fuel prices (fallback):** MICM's official *Precios de combustibles, 2010–2026* open-data dataset. The updater discovers its CSV download URL from the Datos Abiertos portal metadata at https://www.datos.gov.do/dataset/precios-de-los-combustibles. The CSV is parsed as weekly historical observations when the API is unavailable.
 - **Crude oil:** FRED series DCOILWTICO (WTI, USD/barrel).
 
-The collector requests the government API with `since=2026-01-01`, normalizes the four main retail products, and retains their official effective dates. It does not fill gaps between weekly MICM publications or invent daily prices.
+The collector requests the government API with `since=2026-01-01`, normalizes the four main retail products, and retains their official effective dates. If the API fails or returns no usable records, it discovers and downloads the official MICM CSV dataset and parses the same four products. It filters records from `2026-01-01` onward and does not fill gaps between weekly MICM publications or invent daily prices. If both MICM sources fail, the last saved fuel data is preserved and deployment continues.
 
 ## Automatic updates
 
