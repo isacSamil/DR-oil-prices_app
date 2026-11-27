@@ -6,7 +6,7 @@ import time
 import unicodedata
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,7 +14,7 @@ START_DATE = "2026-01-01"
 OIL_FILE = ROOT / "data" / "oil.json"
 FUEL_FILE = ROOT / "data" / "fuel.json"
 MICM_DATASET_API = (
-    "https://www.datos.gov.do/api/3/action/package_show"
+    "https://datos.gov.do/api/3/action/package_show"
     "?id=precios-de-los-combustibles"
 )
 
@@ -90,8 +90,23 @@ def parse_date(value):
     value = str(value or "").strip()
     if not value:
         return None
-    value = re.split(r"\s+(?:al|a)\s+", value, maxsplit=1, flags=re.IGNORECASE)[0]
+
+    # Weekly labels may contain a date range; use the first date.
+    value = re.split(r"\s+(?:al|a)\s+|\s+-\s+", value, maxsplit=1, flags=re.IGNORECASE)[0]
     value = value.replace(".", "").strip()
+    month_names = {
+        "ene": "Jan", "enero": "January", "feb": "Feb", "febrero": "February",
+        "mar": "Mar", "marzo": "March", "abr": "Apr", "abril": "April",
+        "may": "May", "mayo": "May", "jun": "Jun", "junio": "June",
+        "jul": "Jul", "julio": "July", "ago": "Aug", "agosto": "August",
+        "sep": "Sep", "sept": "Sep", "septiembre": "September",
+        "oct": "Oct", "octubre": "October", "nov": "Nov", "noviembre": "November",
+        "dic": "Dec", "diciembre": "December"
+    }
+    lowered = value.lower()
+    for spanish, english in month_names.items():
+        lowered = re.sub(r"\b" + spanish + r"\b", english, lowered)
+    value = lowered.title()
     formats = (
         "%Y-%m-%d", "%d/%m/%Y", "%m/%d/%Y", "%d-%m-%Y",
         "%d %B %Y", "%d %b %Y", "%Y/%m/%d"
@@ -101,10 +116,8 @@ def parse_date(value):
             return datetime.strptime(value, fmt).date().isoformat()
         except ValueError:
             pass
-    # ISO dates are often followed by a time or additional period text.
     match = re.search(r"\b(20\d{2}-\d{2}-\d{2})\b", value)
     return match.group(1) if match else None
-
 
 def empty_fuels():
     return {key: [] for key in FUEL_COLUMNS}
@@ -145,30 +158,37 @@ def normalize_fuel_rows(rows, source, source_url):
 
 
 def get_micm_api_fuels():
-    api_url = "https://api.digital.gob.do/v1/fuels?" + urllib.parse.urlencode(
-        {"since": START_DATE}
-    )
-    payload = json.loads(fetch_url(
-        api_url,
-        headers={
-            "Accept": "application/json",
-            "User-Agent": "DR-Oil-Prices-App/1.0"
-        },
-        timeout=45,
-        attempts=2
-    ).decode("utf-8"))
+    # The API requires BOTH since and until for range queries. Its default
+    # response is one weekly snapshot, so request each Saturday independently.
+    start = datetime.strptime(START_DATE, "%Y-%m-%d").date()
+    today = datetime.now(timezone.utc).date()
+    first_saturday = start + timedelta(days=(5 - start.weekday()) % 7)
+    last_saturday = today - timedelta(days=(today.weekday() - 5) % 7)
 
-    if payload.get("valid") is not True or not isinstance(payload.get("data"), list):
-        raise RuntimeError("MICM government API returned an unexpected response.")
+    rows = []
+    current = first_saturday
+    while current <= last_saturday:
+        api_url = "https://api.digital.gob.do/v1/fuels?" + urllib.parse.urlencode(
+            {"date": current.isoformat()}
+        )
+        payload = json.loads(fetch_url(
+            api_url,
+            headers={"Accept": "application/json", "User-Agent": "DR-Oil-Prices-App/1.0"},
+            timeout=20,
+            attempts=2
+        ).decode("utf-8"))
+        if payload.get("valid") is not True or not isinstance(payload.get("data"), list):
+            raise RuntimeError(f"MICM API returned an unexpected response for {current}.")
+        rows.extend(payload["data"])
+        current += timedelta(days=7)
 
     result, count = normalize_fuel_rows(
-        payload["data"],
+        rows,
         "MICM via Dominican Government DO Fuel Prices API",
-        "https://api.digital.gob.do/v1/fuels"
+        "https://api.digital.gob.do/v1/fuels (weekly date queries)"
     )
-    result["api_updated_at"] = (payload.get("meta") or {}).get("updatedAt")
+    result["api_updated_at"] = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     return result, count
-
 
 def get_micm_spreadsheet_fuels():
     # Discover the official CSV resource from the MICM dataset metadata rather
@@ -262,19 +282,18 @@ def get_micm_spreadsheet_fuels():
 
 
 def get_micm_fuels():
+    # Prefer the official downloadable dataset: one request returns the full
+    # historical series, unlike the API's single-week default response.
     try:
-        result = get_micm_api_fuels()
-        print("MICM primary API succeeded.")
-        return result
-    except Exception as api_error:
-        print(f"WARNING: MICM API failed; trying official spreadsheet CSV: {api_error}")
+        return get_micm_spreadsheet_fuels()
+    except Exception as csv_error:
+        print(f"WARNING: Official MICM CSV failed; trying government API: {csv_error}")
         try:
-            return get_micm_spreadsheet_fuels()
-        except Exception as csv_error:
+            return get_micm_api_fuels()
+        except Exception as api_error:
             raise RuntimeError(
-                f"MICM API failed: {api_error}. Official CSV fallback failed: {csv_error}"
-            ) from csv_error
-
+                f"Official CSV failed: {csv_error}. MICM API fallback failed: {api_error}"
+            ) from api_error
 
 def get_wti_observations():
     urls = [
