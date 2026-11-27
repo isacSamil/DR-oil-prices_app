@@ -1,1 +1,61 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>DR Fuel vs Crude</title><link rel="stylesheet" href="styles.css"></head><body><main><header><p>DOMINICAN REPUBLIC · ENERGY TRACKER</p><h1>Fuel prices <span>vs.</span> crude oil</h1><p>Official MICM retail fuel prices compared with WTI crude oil.</p><div id="updated">Loading data…</div></header><section class="controls"><label for="fuelType">Select fuel</label><select id="fuelType"><option value="premium">Gasolina Premium</option><option value="regular">Gasolina Regular</option><option value="diesel">Gasoil Óptimo</option><option value="diesel_regular">Gasoil Regular</option></select></section><section class="cards"><article><small id="fuelName">Gasolina Premium</small><strong id="fuel">—</strong><small id="fueldate">Loading MICM data…</small></article><article><small>WTI crude · USD/barrel</small><strong id="oil">—</strong><small id="oildate">Loading data…</small></article></section><section><h2>Price history · 2026 onward</h2><p>Fuel: RD$/gallon · WTI: US$/barrel. Each series is scaled independently.</p><div class="legend"><span class="fuel-dot"></span> DR fuel <span class="oil-dot"></span> WTI</div><div id="chart">Loading chart…</div></section><section><h2>Latest observations</h2><table><thead><tr><th>Date</th><th>DR fuel (RD$/gal)</th><th>WTI (US$/bbl)</th></tr></thead><tbody id="rows"></tbody></table></section><footer>Fuel prices are sourced from the MICM through the Dominican Government DO Fuel Prices API. Retail prices take effect on official publication dates and are not interpolated between publications. Crude oil is a daily market series. Historical data starts January 1, 2026.</footer></main><script src="app.js"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>DR Fuel vs Crude</title><link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main>
+<header>
+  <div class="topbar">
+    <p class="eyebrow" data-i18n="eyebrow">DOMINICAN REPUBLIC · ENERGY TRACKER</p>
+    <div class="preferences">
+      <button id="languageToggle" class="utility-button" type="button" aria-label="Switch language">ES</button>
+      <button id="themeToggle" class="utility-button" type="button" aria-label="Switch to light mode"><span id="themeIcon">☀</span><span id="themeLabel">Light</span></button>
+    </div>
+  </div>
+  <h1 data-i18n-html="title">Fuel prices <span>vs.</span> crude oil</h1>
+  <p data-i18n="subtitle">Official MICM retail fuel prices compared with WTI crude oil.</p>
+  <div id="updated" aria-live="polite">Loading data…</div>
+</header>
+<section class="controls">
+  <label for="fuelType" data-i18n="selectFuel">Select fuel</label>
+  <select id="fuelType">
+    <option value="premium">Gasolina Premium</option><option value="regular">Gasolina Regular</option>
+    <option value="diesel">Gasoil Óptimo</option><option value="diesel_regular">Gasoil Regular</option>
+  </select>
+</section>
+<section class="cards">
+  <article>
+    <small id="fuelName">Gasolina Premium</small>
+    <div class="price-pair"><div><strong id="fuelDop">—</strong><small>DOP / gallon</small></div><div><strong id="fuelUsd">—</strong><small>USD / gallon</small></div></div>
+    <small id="fueldate">Loading MICM data…</small>
+  </article>
+  <article>
+    <small data-i18n="wtiLabel">WTI crude oil</small>
+    <div class="price-pair"><div><strong id="oilUsd">—</strong><small>USD / barrel</small></div><div><strong id="oilDop">—</strong><small>DOP / barrel</small></div></div>
+    <small id="oildate">Loading data…</small>
+  </article>
+</section>
+<p id="fxNote" class="fx-note" aria-live="polite">Loading USD/DOP exchange rate…</p>
+<section class="panel">
+  <h2 data-i18n="historyTitle">Price history · 2026 onward</h2>
+  <p data-i18n="historyDescription">Fuel: DOP/gallon · WTI: USD/barrel. Each series is scaled independently.</p>
+  <div class="legend"><span class="fuel-dot"></span><span data-i18n="fuelLegend">DR fuel</span><span class="oil-dot"></span><span>WTI</span></div>
+  <div id="chart">Loading chart…</div>
+</section>
+<section class="panel">
+  <h2 data-i18n="observationsTitle">Latest observations</h2>
+  <div class="table-wrap"><table><thead><tr>
+    <th data-i18n="dateHeading">Date</th><th data-i18n="fuelDopHeading">Fuel (DOP/gal)</th><th data-i18n="fuelUsdHeading">Fuel (USD/gal)</th><th data-i18n="oilUsdHeading">WTI (USD/bbl)</th><th data-i18n="oilDopHeading">WTI (DOP/bbl)</th>
+  </tr></thead><tbody id="rows"></tbody></table></div>
+  <p class="table-note" data-i18n="conversionNote">USD equivalents use the latest available USD/DOP exchange rate shown above.</p>
+</section>
+<footer>
+  <span data-i18n="footerText">Fuel prices are from the MICM official spreadsheet snapshot. Retail prices take effect on official publication dates and are not interpolated between publications. WTI crude oil is sourced from FRED. Currency conversions use the daily ExchangeRate-API open-access rate.</span>
+  <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener">Rates By Exchange Rate API</a>
+</footer>
+</main>
+<script src="app.js"></script>
+</body></html>
