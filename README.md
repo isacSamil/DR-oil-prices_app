@@ -6,7 +6,6 @@ Browser dashboard comparing official Dominican retail fuel prices (RD$/US gallon
 
 - **Dominican fuel prices:** MICM's official *Precios de combustibles, 2010–2026* spreadsheet, imported into `data/micm_fuel_prices_2026.csv`. Original dataset: https://www.datos.gov.do/dataset/precios-de-los-combustibles
 - **Crude oil:** FRED series DCOILWTICO (WTI, USD/barrel).
-- **Crude oil:** FRED series DCOILWTICO (WTI, USD/barrel).
 
 The fuel-price updater currently reads the normalized local snapshot derived from the MICM ODS spreadsheet. It includes 45 weekly observations per fuel product from January 2 through November 6, 2026. The source workbook is weekly, so the dashboard shows weekly observations rather than fabricated daily prices. **The local snapshot does not update itself:** when MICM publishes a newer spreadsheet, replace/update `data/micm_fuel_prices_2026.csv` and run the workflow. This avoids dependence on the MICM website, which was returning an IP-block page during setup.
 
@@ -20,6 +19,3 @@ In repository **Settings → Pages**, select **GitHub Actions** as the deploymen
 
 Site URL: https://isacSamil.github.io/DR-oil-prices_app/
 
-## API contract
-
-The government API documents `GET /v1/fuels` with `since`, `until`, `date`, and `code` query parameters. The response contains `valid`, `meta`, and `data`; records include fuel `name`, `code`, `price`, and effective `date`. See the upstream [API source and OpenAPI specification](https://github.com/ogticrd/do-fuels-api).
