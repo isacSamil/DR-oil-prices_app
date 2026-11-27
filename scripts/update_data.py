@@ -85,7 +85,7 @@ fuel_output = {
     "api_updated_at": (payload.get("meta") or {}).get("updatedAt"),
     "fuels": fuels
 }
-(ROOT / "data" / "fuel.json").write_text(json.dumps(fuel_output, ensure_ascii=False, indent=2) + "\\n", encoding="utf-8")
+(ROOT / "data" / "fuel.json").write_text(json.dumps(fuel_output, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 print(f"Saved {len(oil_rows)} WTI observations and {recognized} MICM fuel observations.")
 for key, values in fuels.items():
     print(f"  {key}: {len(values)}")
