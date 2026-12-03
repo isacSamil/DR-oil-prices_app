@@ -338,9 +338,12 @@ def main():
 
     try:
         oil_rows = get_wti_observations()
+        refreshed_at = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
         oil_output = {
             "source": "FRED DCOILWTICO",
-            "updated_at": datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC"),
+            "updated_at": refreshed_at,  # retained for backwards compatibility
+            "data_refreshed_at": refreshed_at,
+            "latest_observation_date": oil_rows[-1]["date"],
             "observations": oil_rows
         }
         save_json(OIL_FILE, oil_output)
