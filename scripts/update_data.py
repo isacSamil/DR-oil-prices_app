@@ -250,28 +250,76 @@ def get_micm_fuels():
 
 
 def get_wti_observations():
-    urls = [
-        "https://fred.stlouisfed.org/series/DCOILWTICO/downloaddata/DCOILWTICO.csv",
-        "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DCOILWTICO&cosd=" + START_DATE,
-    ]
+    # Prefer FRED's graph CSV endpoint. The legacy series download endpoint
+    # can return a stale cached file while still responding successfully.
+    today = datetime.now(timezone.utc).date()
+    graph_url = (
+        "https://fred.stlouisfed.org/graph/fredgraph.csv?"
+        + urllib.parse.urlencode({
+            "id": "DCOILWTICO",
+            "cosd": START_DATE,
+            "coed": today.isoformat(),
+        })
+    )
+    legacy_url = (
+        "https://fred.stlouisfed.org/series/"
+        "DCOILWTICO/downloaddata/DCOILWTICO.csv"
+    )
+    urls = [graph_url, legacy_url]
     errors = []
+
     for url in urls:
         try:
-            csv_text = fetch_url(url, timeout=45, attempts=2).decode("utf-8-sig")
+            csv_text = fetch_url(
+                url,
+                headers={
+                    "User-Agent": "DR-Oil-Prices-App/1.0",
+                    "Cache-Control": "no-cache",
+                    "Pragma": "no-cache",
+                },
+                timeout=45,
+                attempts=2,
+            ).decode("utf-8-sig")
             reader = csv.DictReader(io.StringIO(csv_text))
             rows = []
+
             for row in reader:
                 day = row.get("observation_date") or row.get("DATE")
                 value = row.get("DCOILWTICO")
                 if day and day >= START_DATE and value not in ("", ".", None):
                     rows.append({"date": day, "price": float(value)})
-            if rows:
-                return rows
-            errors.append(f"{url}: no observations found")
+
+            if not rows:
+                errors.append(f"{url}: no observations found")
+                continue
+
+            rows.sort(key=lambda item: item["date"])
+            latest_date = datetime.strptime(rows[-1]["date"], "%Y-%m-%d").date()
+            age_days = (today - latest_date).days
+
+            # FRED can lag by weekends/holidays, but a response older than a
+            # week is stale and must not silently replace newer saved data.
+            if age_days > 7:
+                errors.append(
+                    f"{url}: latest observation is {latest_date} "
+                    f"({age_days} days old); rejecting stale response"
+                )
+                print(f"WARNING: Rejected stale WTI response: {errors[-1]}")
+                continue
+
+            print(
+                f"Retrieved {len(rows)} WTI observations through "
+                f"{latest_date} from {url}."
+            )
+            return rows
+
         except Exception as error:
             errors.append(f"{url}: {error}")
             print(f"WARNING: WTI source failed: {error}")
-    raise RuntimeError("Could not retrieve WTI data. " + " | ".join(errors))
+
+    raise RuntimeError(
+        "Could not retrieve fresh WTI data. " + " | ".join(errors)
+    )
 
 
 def main():
