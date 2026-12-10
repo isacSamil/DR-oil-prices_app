@@ -1,8 +1,8 @@
 {
   "source": "FRED DCOILWTICO",
-  "updated_at": "2026-12-08 22:21 UTC",
-  "data_refreshed_at": "2026-12-08 22:21 UTC",
-  "latest_observation_date": "2026-12-01",
+  "updated_at": "2026-12-10 01:28 UTC",
+  "data_refreshed_at": "2026-12-10 01:28 UTC",
+  "latest_observation_date": "2026-12-08",
   "observations": [
     {
       "date": "2026-01-02",
@@ -923,6 +923,26 @@
     {
       "date": "2026-12-01",
       "price": 86.72
+    },
+    {
+      "date": "2026-12-02",
+      "price": 87.39
+    },
+    {
+      "date": "2026-12-03",
+      "price": 84.71
+    },
+    {
+      "date": "2026-12-04",
+      "price": 85.15
+    },
+    {
+      "date": "2026-12-07",
+      "price": 83.58
+    },
+    {
+      "date": "2026-12-08",
+      "price": 84.21
     }
   ]
 }
